@@ -86,7 +86,8 @@ To enable sync across devices:
    **Project Settings → API**.
 4. Put a **6-digit code** in the sign-in email — see below. This step is not
    optional if you use the app from an iOS home screen.
-5. Restart the dev server, then sign in from the Settings tab.
+5. Optionally, send auth emails through Resend — see below.
+6. Restart the dev server, then sign in from the Settings tab.
 
 The anon key is meant to be public; every table is locked to `auth.uid()` by the
 row-level security policies in the schema.
@@ -109,6 +110,39 @@ home-screen PWA runs in its own storage container, and a link tapped in Mail
 always opens the browser — so a magic link signs you into Safari and leaves the
 installed app logged out, with no supported way to pass the session across.
 Typing the code keeps the whole exchange inside the app.
+
+### Sending auth email through Resend
+
+Supabase's built-in mailer is for testing only: it has a tight hourly limit and
+mail often lands in spam. To send through [Resend](https://resend.com) instead,
+first verify a sending domain in Resend, then either:
+
+- **Use the integration:** in Resend, open **Integrations → Supabase**, connect
+  your account and pick this project. It fills in the settings below for you.
+- **Or configure it by hand:** in Supabase, open **Authentication → Emails →
+  SMTP Settings** and enable custom SMTP:
+
+  | Field | Value |
+  | --- | --- |
+  | Sender email | An address on your verified domain, e.g. `no-reply@yourdomain.com` |
+  | Sender name | e.g. `Workout` |
+  | Host | `smtp.resend.com` |
+  | Port | `465` (or `587`) |
+  | Username | `resend` |
+  | Password | A Resend API key (`re_…`); "Sending access" is enough |
+
+No code changes are needed. `signInWithOtp` and `verifyOtp` work as before.
+
+Afterwards:
+
+- Custom SMTP starts with a low email rate limit. Raise it under
+  **Authentication → Rate Limits** if codes stop arriving.
+- The templates are unchanged, but keep `{{ .Token }}` in both **Magic Link**
+  and **Confirm signup**. A first-time sign-in sends the signup email, and the
+  app falls back to verifying it as a `signup` code.
+- To test, sign in from the app and check **Emails** in the Resend dashboard. If
+  nothing shows up, **Logs → Auth** in Supabase shows SMTP errors. These are
+  usually a sender address outside the verified domain or a bad API key.
 
 ## Deploying to Netlify
 
