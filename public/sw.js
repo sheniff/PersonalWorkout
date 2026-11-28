@@ -1,6 +1,6 @@
 /* Minimal offline shell. Vite fingerprints assets, so we cache at runtime
    rather than shipping a precache manifest. */
-const CACHE = 'workout-v1';
+const CACHE = 'workout-v2';
 const SHELL = '/index.html';
 
 self.addEventListener('install', (event) => {
