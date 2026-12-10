@@ -1,7 +1,8 @@
 import type { ProgramSlot, Workout } from './types';
 
 /**
- * The hybrid Push/Pull/Legs routine, transcribed from PUSH_PULL_LEGS.pdf.
+ * Hybrid Calisthenics: the hybrid Push/Pull/Legs routine, transcribed from
+ * PUSH_PULL_LEGS.pdf. Its internal id stays `ppl`, as stored workouts use it.
  *
  * Structure: eight training weeks of six workouts, then a deload week. Weeks
  * 1–4 share one exercise selection (block A) and weeks 5–8 another (block B);

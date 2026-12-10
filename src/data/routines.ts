@@ -50,8 +50,8 @@ export const ROUTINES: Record<RoutineId, Routine> = {
   },
   ppl: {
     id: 'ppl',
-    name: 'Push · Pull · Legs',
-    tag: 'PPL',
+    name: 'Hybrid Calisthenics',
+    tag: 'HYBRID',
     summary: '6 days · hybrid 6–20 reps',
     phases: 1,
     deloadWeek: PPL_DELOAD_WEEK,
