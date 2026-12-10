@@ -1,7 +1,8 @@
 import { useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { IconChevronRight } from '../components/Icons';
-import { periodLabel } from '../data/program';
+import { RoutineTag } from '../components/RoutineTag';
+import { routineOf } from '../data/routines';
 import type { Session } from '../data/types';
 import { formatMonth, formatShortDuration } from '../lib/format';
 import {
@@ -120,7 +121,9 @@ export function History() {
                       {session.isDeload ? ' · deload' : ''}
                     </span>
                     <span className="workout-sub" style={{ display: 'block' }}>
-                      {periodLabel(session.phase, session.week)} · {completedHardSets(session)}{' '}
+                      <RoutineTag id={routineOf(session).id} />{' '}
+                      {routineOf(session).periodLabel(session.phase, session.week)} ·{' '}
+                      {completedHardSets(session)}{' '}
                       sets
                       {duration > 60 ? ` · ${formatShortDuration(duration)}` : ''}
                       {sessionVolume(session) > 0

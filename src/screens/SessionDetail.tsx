@@ -3,7 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { IconClose } from '../components/Icons';
 import { Sheet } from '../components/Sheet';
 import { getExercise } from '../data/exercises';
-import { getWorkout, periodLabel } from '../data/program';
+import { routineOf, sessionWorkout } from '../data/routines';
 import { formatDateTime, formatShortDuration } from '../lib/format';
 import {
   createSession,
@@ -12,13 +12,15 @@ import {
   sessionVolume,
 } from '../lib/progression';
 import { formatWeight, isTimed, usesWeight } from '../lib/units';
+import { RoutineTag } from '../components/RoutineTag';
 import { useStore } from '../state/StoreContext';
 
 export function SessionDetail() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const {
-    data: { sessions, settings, progress, exerciseStates },
+    data: { sessions, settings, exerciseStates },
+    progressFor,
     removeSession,
     upsertSession,
     setActiveSession,
@@ -29,9 +31,16 @@ export function SessionDetail() {
 
   const repeat = () => {
     if (!session) return;
-    const workout = getWorkout(session.phase, session.week, session.workoutIndex);
+    const workout = sessionWorkout(session);
     if (!workout) return;
-    const fresh = createSession(progress, workout, exerciseStates, settings);
+    const routine = routineOf(session);
+    const fresh = createSession(
+      routine,
+      progressFor(routine.id),
+      workout,
+      exerciseStates,
+      settings,
+    );
     upsertSession(fresh);
     setActiveSession(fresh.id);
     navigate(`/session/${fresh.id}`);
@@ -62,7 +71,8 @@ export function SessionDetail() {
           </h1>
           <p className="screen-sub">
             {formatDateTime(session.completedAt ?? session.startedAt)} ·{' '}
-            {periodLabel(session.phase, session.week)}
+            <RoutineTag id={routineOf(session).id} />{' '}
+            {routineOf(session).periodLabel(session.phase, session.week)}
           </p>
         </div>
         <button

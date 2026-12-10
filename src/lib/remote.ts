@@ -75,6 +75,7 @@ function toSetRows(userId: string, s: Session): SetRow[] {
   }));
 }
 
+/** `sets` must already be this session's own rows. */
 function fromRows(session: SessionRow, sets: SetRow[]): Session {
   return {
     id: session.id,
@@ -89,8 +90,7 @@ function fromRows(session: SessionRow, sets: SetRow[]): Session {
     completedAt: session.completed_at,
     notes: session.notes ?? '',
     updatedAt: session.updated_at,
-    sets: sets
-      .filter((r) => r.session_id === session.id)
+    sets: [...sets]
       .sort((a, b) => a.set_order - b.set_order)
       .map(
         (r): SetLog => ({
@@ -110,24 +110,70 @@ function fromRows(session: SessionRow, sets: SetRow[]): Session {
   };
 }
 
-export async function pullAll(client: SupabaseClient, userId: string): Promise<AppData> {
-  const [profile, sessions, sets, states] = await Promise.all([
-    client.from('profiles').select('*').eq('id', userId).maybeSingle(),
-    client
-      .from('sessions')
-      .select('*')
-      .eq('user_id', userId)
-      .order('started_at', { ascending: false })
-      .limit(500),
-    client.from('set_logs').select('*').eq('user_id', userId).limit(20000),
-    client.from('exercise_states').select('*').eq('user_id', userId),
-  ]);
+/**
+ * Rows fetched per request. Supabase caps every response at its "Max rows"
+ * setting (1000 by default) whatever `limit` asks for, so a single request
+ * silently truncates once a table outgrows it.
+ */
+const PAGE_SIZE = 1000;
 
-  const sessionRows = (sessions.data ?? []) as SessionRow[];
-  const setRows = (sets.data ?? []) as SetRow[];
+/**
+ * Every row a query matches, a page at a time. Advances by the number of rows
+ * actually returned and stops on an empty page, so it stays correct even if
+ * the project's row cap is set lower than PAGE_SIZE. The query must have a
+ * total order, or rows can shift between pages.
+ */
+async function fetchAll<T>(
+  page: (from: number, to: number) => PromiseLike<{ data: unknown[] | null; error: unknown }>,
+): Promise<T[]> {
+  const rows: T[] = [];
+  for (let from = 0; ; ) {
+    const { data, error } = await page(from, from + PAGE_SIZE - 1);
+    if (error) throw error;
+    if (!data || data.length === 0) return rows;
+    rows.push(...(data as T[]));
+    from += data.length;
+  }
+}
+
+export async function pullAll(client: SupabaseClient, userId: string): Promise<AppData> {
+  const [profile, sessionRows, setRows, stateRows] = await Promise.all([
+    client.from('profiles').select('*').eq('id', userId).maybeSingle(),
+    fetchAll<SessionRow>((from, to) =>
+      client
+        .from('sessions')
+        .select('*')
+        .eq('user_id', userId)
+        .order('started_at', { ascending: false })
+        .order('id')
+        .range(from, to),
+    ),
+    fetchAll<SetRow>((from, to) =>
+      client.from('set_logs').select('*').eq('user_id', userId).order('id').range(from, to),
+    ),
+    fetchAll<Record<string, unknown>>((from, to) =>
+      client
+        .from('exercise_states')
+        .select('*')
+        .eq('user_id', userId)
+        .order('exercise_slug')
+        .range(from, to),
+    ),
+  ]);
+  // A failed request must fail the sync, not read as "the server has nothing".
+  if (profile.error) throw profile.error;
+
+  // Grouped once up front: with the whole history now pulled, scanning every
+  // set for every session would grow with the square of the history.
+  const setsBySession = new Map<string, SetRow[]>();
+  for (const row of setRows) {
+    const list = setsBySession.get(row.session_id);
+    if (list) list.push(row);
+    else setsBySession.set(row.session_id, [row]);
+  }
 
   const exerciseStates: Record<string, ExerciseState> = {};
-  for (const row of (states.data ?? []) as Array<Record<string, unknown>>) {
+  for (const row of stateRows) {
     const slug = row.exercise_slug as string;
     exerciseStates[slug] = {
       slug,
@@ -168,7 +214,7 @@ export async function pullAll(client: SupabaseClient, userId: string): Promise<A
     progress,
     settings,
     exerciseStates,
-    sessions: sessionRows.map((row) => fromRows(row, setRows)),
+    sessions: sessionRows.map((row) => fromRows(row, setsBySession.get(row.id) ?? [])),
   };
 }
 

@@ -2,14 +2,9 @@ import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { IconChevronRight, IconCheck, IconFlame } from '../components/Icons';
 import { Sheet } from '../components/Sheet';
+import { RoutineTag } from '../components/RoutineTag';
 import { getExercise } from '../data/exercises';
-import {
-  DELOAD_WEEK,
-  TOTAL_PHASES,
-  getWorkoutsFor,
-  isDeloadWeek,
-  periodLabel,
-} from '../data/program';
+import { ROUTINE_LIST, routineIdOf } from '../data/routines';
 import type { Workout } from '../data/types';
 import { relativeDay } from '../lib/format';
 import {
@@ -19,41 +14,55 @@ import {
   isWeekComplete,
   nextWorkout,
   resolveSlot,
+  stateFor,
 } from '../lib/progression';
 import { useStore } from '../state/StoreContext';
 
 export function Today() {
   const navigate = useNavigate();
   const {
-    data: { progress, sessions, settings, exerciseStates },
+    data: { sessions, settings, exerciseStates },
+    routine,
+    progressFor,
     activeSessionId,
     upsertSession,
     removeSession,
     setActiveSession,
     setProgress,
+    setActiveRoutine,
     syncStatus,
   } = useStore();
 
   const [confirmAdvance, setConfirmAdvance] = useState(false);
 
-  const deload = isDeloadWeek(progress.week);
-  const workouts = getWorkoutsFor(progress.phase, progress.week);
-  const done = completedWorkoutIndexes(sessions, progress);
-  const suggested = nextWorkout(sessions, progress);
-  const weekDone = isWeekComplete(sessions, progress);
+  const progress = progressFor(routine.id);
+  const deload = progress.week === routine.deloadWeek;
+  const workouts = routine.workoutsFor(progress.phase, progress.week);
+  const done = completedWorkoutIndexes(sessions, progress, routine);
+  const suggested = nextWorkout(sessions, progress, routine);
+  const weekDone = isWeekComplete(sessions, progress, routine);
+  const periodLabel = routine.periodLabel;
 
   const activeSession = useMemo(
     () => sessions.find((s) => s.id === activeSessionId && !s.completedAt),
     [sessions, activeSessionId],
   );
 
+  // The last workout of *this* routine: what you come back to after a switch.
   const lastSession = useMemo(
-    () => sessions.find((s) => s.completedAt),
-    [sessions],
+    () =>
+      sessions
+        .filter((s) => s.completedAt && routineIdOf(s) === routine.id)
+        .sort(
+          (a, b) =>
+            new Date(b.completedAt ?? 0).getTime() - new Date(a.completedAt ?? 0).getTime(),
+        )[0],
+    [sessions, routine.id],
   );
 
   const start = (workout: Workout) => {
     const forThisSlot = (s: (typeof sessions)[number]) =>
+      routineIdOf(s) === routine.id &&
       s.block === progress.block &&
       s.phase === progress.phase &&
       s.week === progress.week &&
@@ -85,18 +94,18 @@ export function Today() {
       removeSession(existing.id);
     }
 
-    const session = createSession(progress, workout, exerciseStates, settings);
+    const session = createSession(routine, progress, workout, exerciseStates, settings);
     upsertSession(session);
     setActiveSession(session.id);
     navigate(`/session/${session.id}`);
   };
 
   const advance = () => {
-    setProgress(advanceProgress(progress));
+    setProgress(advanceProgress(progress, routine), routine.id);
     setConfirmAdvance(false);
   };
 
-  const nextPeriod = advanceProgress(progress);
+  const nextPeriod = advanceProgress(progress, routine);
 
   return (
     <div className="screen">
@@ -104,12 +113,38 @@ export function Today() {
         <div>
           <h1 className="screen-title">Today</h1>
           <p className="screen-sub">
-            {periodLabel(progress.phase, progress.week)}
-            {progress.block > 1 ? ` · Round ${progress.block}` : ''}
+            {routine.name} · {periodLabel(progress.phase, progress.week)}
+            {progress.block > 1 ? ` · ${routine.passLabel} ${progress.block}` : ''}
           </p>
         </div>
         <SyncPill status={syncStatus} />
       </header>
+
+      <div className="routine-switch" role="tablist" aria-label="Routine">
+        {ROUTINE_LIST.map((r) => {
+          const p = progressFor(r.id);
+          const selected = r.id === routine.id;
+          return (
+            <button
+              key={r.id}
+              type="button"
+              role="tab"
+              aria-selected={selected}
+              className={`routine-option routine-option--${r.id}${
+                selected ? ' routine-option--on' : ''
+              }`}
+              onClick={() => setActiveRoutine(r.id)}
+            >
+              <span className="routine-option-tag">{r.tag}</span>
+              <span className="routine-option-name">{r.name}</span>
+              <span className="routine-option-where">
+                {r.periodLabel(p.phase, p.week)}
+                {p.block > 1 ? ` · ${r.passLabel} ${p.block}` : ''}
+              </span>
+            </button>
+          );
+        })}
+      </div>
 
       {activeSession ? (
         <button
@@ -122,7 +157,8 @@ export function Today() {
           <div style={{ flex: 1 }}>
             <strong>Workout in progress</strong>
             <div style={{ color: 'var(--text-muted)', fontSize: 13 }}>
-              {activeSession.workoutName} · started {relativeDay(activeSession.startedAt)}
+              <RoutineTag id={routineIdOf(activeSession)} /> {activeSession.workoutName} ·
+              started {relativeDay(activeSession.startedAt)}
             </div>
           </div>
           <IconChevronRight />
@@ -138,7 +174,7 @@ export function Today() {
           <p className="hero-meta">
             {suggested.slots.length} exercises ·{' '}
             {deload
-              ? '2 sets of 3 reps at your last hard-set weight'
+              ? routine.deloadNote
               : `${suggested.slots.reduce((n, s) => n + s.sets, 0)} hard sets`}
           </p>
 
@@ -146,14 +182,15 @@ export function Today() {
             {suggested.slots.map((slot, i) => {
               const slug = resolveSlot(suggested.id, i, slot.slug, settings.substitutions);
               const exercise = getExercise(slug);
-              const state = exerciseStates[slug];
+              const range =
+                slug === slot.slug ? (slot.repRange ?? exercise.repRange) : exercise.repRange;
+              const state = stateFor(exerciseStates, slug, range);
               return (
                 <li key={`${slot.slug}-${i}`}>
                   <strong>{exercise.name}</strong>
                   <span className="num">
-                    {state?.lastWeight != null
-                      ? `${state.lastWeight} ${state.unit}`
-                      : `${exercise.repRange[0]}–${exercise.repRange[1]} reps`}
+                    {slot.sets}×{range[0]}–{range[1]}
+                    {state?.lastWeight ? ` · ${state.lastWeight} ${state.unit}` : ''}
                   </span>
                 </li>
               );
@@ -198,7 +235,7 @@ export function Today() {
       ) : null}
 
       <h3 className="section-title">
-        {deload ? 'Deload week' : `Week ${progress.week} of ${DELOAD_WEEK - 1}`}
+        {deload ? 'Deload week' : `Week ${progress.week} of ${routine.deloadWeek - 1}`}
       </h3>
       <div className="stack">
         {workouts.map((w) => {
@@ -243,11 +280,11 @@ export function Today() {
         <div className="row-between">
           <div>
             <div className="setting-label">
-              Phase {progress.phase} of {TOTAL_PHASES}
+              {routine.phases > 1
+                ? `Phase ${progress.phase} of ${routine.phases}`
+                : `${routine.passLabel} ${progress.block}`}
             </div>
-            <div className="setting-help">
-              4 training weeks then a deload week, then the next phase.
-            </div>
+            <div className="setting-help">{routine.structure}</div>
           </div>
           <button
             type="button"
@@ -259,7 +296,7 @@ export function Today() {
         </div>
         {lastSession ? (
           <div className="setting-help" style={{ marginTop: 12 }}>
-            Last workout: {lastSession.workoutName} ·{' '}
+            Last {routine.tag} workout: {lastSession.workoutName} ·{' '}
             {relativeDay(lastSession.completedAt ?? lastSession.startedAt)}
           </div>
         ) : null}

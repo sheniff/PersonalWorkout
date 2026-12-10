@@ -355,7 +355,7 @@ a {
   background: var(--accent);
   color: var(--accent-ink);
   border-color: transparent;
-  box-shadow: 0 6px 18px rgba(124, 107, 255, 0.32);
+  box-shadow: 0 6px 18px var(--hero-glow);
 }
 
 .btn--deload {
@@ -1397,4 +1397,193 @@ a {
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
   }
+}
+
+/* ==========================================================================
+   Routines
+   Each routine has its own colour, and PPL its own shape, so a glance tells
+   you which one you are in. The active routine (or, inside a workout, the
+   workout's routine) is set as `data-routine` on <html>.
+   ========================================================================== */
+
+:root {
+  --routine-bls: #9b8dff;
+  --routine-bls-soft: rgba(124, 107, 255, 0.18);
+  --routine-ppl: #ff8a3d;
+  --routine-ppl-soft: rgba(255, 138, 61, 0.18);
+  --hero-glow: rgba(124, 107, 255, 0.32);
+  --deload-glow: rgba(255, 158, 100, 0.3);
+}
+
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme='dark']) {
+    --routine-bls: #5a45f0;
+    --routine-bls-soft: rgba(90, 69, 240, 0.12);
+    --routine-ppl: #d4560b;
+    --routine-ppl-soft: rgba(212, 86, 11, 0.12);
+  }
+}
+
+/* PPL: ember orange, squarer corners, a heavier display type. Its deload
+   switches to blue so it stays distinct from the routine colour. */
+:root[data-routine='ppl'] {
+  --accent: #ff7a2e;
+  --accent-hi: #ff9a5c;
+  --accent-ink: #1a0d04;
+  --accent-soft: rgba(255, 122, 46, 0.16);
+  --deload: #5aa9ff;
+  --deload-soft: rgba(90, 169, 255, 0.14);
+  --hero-glow: rgba(255, 122, 46, 0.34);
+  --deload-glow: rgba(90, 169, 255, 0.3);
+  --radius: 10px;
+  --radius-lg: 12px;
+  --radius-sm: 6px;
+}
+
+@media (prefers-color-scheme: light) {
+  :root[data-routine='ppl']:not([data-theme='dark']) {
+    --accent: #e0600f;
+    --accent-hi: #c24f06;
+    --accent-ink: #ffffff;
+    --accent-soft: rgba(224, 96, 15, 0.12);
+    --deload: #1f74d6;
+    --deload-soft: rgba(31, 116, 214, 0.12);
+    --hero-glow: rgba(224, 96, 15, 0.22);
+  }
+}
+
+.hero {
+  background:
+    radial-gradient(120% 140% at 100% 0%, var(--hero-glow), transparent 60%),
+    linear-gradient(160deg, var(--surface-2), var(--surface));
+}
+
+.hero.hero--deload {
+  --hero-glow: var(--deload-glow);
+}
+
+:root[data-routine='ppl'] .hero {
+  background:
+    repeating-linear-gradient(
+      -45deg,
+      transparent 0 14px,
+      var(--accent-soft) 14px 16px
+    ),
+    linear-gradient(160deg, var(--surface-2), var(--surface));
+  border-top: 4px solid var(--accent);
+}
+
+:root[data-routine='ppl'] .hero--deload {
+  background:
+    repeating-linear-gradient(
+      -45deg,
+      transparent 0 14px,
+      var(--deload-soft) 14px 16px
+    ),
+    linear-gradient(160deg, var(--surface-2), var(--surface));
+  border-top-color: var(--deload);
+}
+
+:root[data-routine='ppl'] .hero-title,
+:root[data-routine='ppl'] .session-bar-title {
+  text-transform: uppercase;
+  letter-spacing: 0.01em;
+  font-weight: 860;
+}
+
+:root[data-routine='ppl'] .session-progress span {
+  background: var(--accent);
+}
+
+/* Switcher on the Today screen */
+.routine-switch {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.routine-option {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  padding: 12px;
+  text-align: left;
+  border-radius: var(--radius);
+  border: 1.5px solid var(--border);
+  background: var(--surface);
+  color: var(--text-muted);
+  transition:
+    border-color 0.15s ease,
+    background 0.15s ease;
+}
+
+.routine-option-tag {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  padding: 2px 7px;
+  border-radius: var(--radius-pill);
+}
+
+.routine-option--bls .routine-option-tag {
+  color: var(--routine-bls);
+  background: var(--routine-bls-soft);
+}
+
+.routine-option--ppl .routine-option-tag {
+  color: var(--routine-ppl);
+  background: var(--routine-ppl-soft);
+}
+
+.routine-option-name {
+  font-size: 14px;
+  font-weight: 650;
+  color: var(--text);
+  line-height: 1.2;
+  margin-top: 4px;
+}
+
+.routine-option-where {
+  font-size: 12px;
+}
+
+.routine-option--bls.routine-option--on {
+  border-color: var(--routine-bls);
+  background: var(--routine-bls-soft);
+}
+
+.routine-option--ppl.routine-option--on {
+  border-color: var(--routine-ppl);
+  background: var(--routine-ppl-soft);
+}
+
+/* Small badge used in history, session detail and settings */
+.routine-tag {
+  display: inline-block;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  padding: 1px 6px;
+  border-radius: 999px;
+  vertical-align: 1px;
+}
+
+.routine-tag--bls {
+  color: var(--routine-bls);
+  background: var(--routine-bls-soft);
+}
+
+.routine-tag--ppl {
+  color: var(--routine-ppl);
+  background: var(--routine-ppl-soft);
+}
+
+.routine-card--ppl {
+  border-left: 3px solid var(--routine-ppl);
+}
+
+.routine-card--bls {
+  border-left: 3px solid var(--routine-bls);
 }

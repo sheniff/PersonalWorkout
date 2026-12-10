@@ -8,8 +8,17 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import type { AppData, ExerciseState, Progress, Session, Settings } from '../data/types';
+import { type Routine, getRoutine } from '../data/routines';
+import type {
+  AppData,
+  ExerciseState,
+  Progress,
+  RoutineId,
+  Session,
+  Settings,
+} from '../data/types';
 import {
+  DEFAULT_PROGRESS,
   emptyData,
   loadActiveSessionId,
   loadLocal,
@@ -35,8 +44,14 @@ interface StoreValue {
   syncError: string | null;
   activeSessionId: string | null;
 
+  /** The routine the Today screen plans from. */
+  routine: Routine;
+  /** Where you are in a routine — the active one unless another is named. */
+  progressFor: (routineId?: RoutineId) => Progress;
   setSettings: (patch: Partial<Settings>) => void;
-  setProgress: (patch: Partial<Progress>) => void;
+  /** Moves a routine's position — the active one unless another is named. */
+  setProgress: (patch: Partial<Progress>, routineId?: RoutineId) => void;
+  setActiveRoutine: (routineId: RoutineId) => void;
   upsertSession: (session: Session) => void;
   removeSession: (sessionId: string) => void;
   setExerciseStates: (states: Record<string, ExerciseState>) => void;
@@ -277,19 +292,51 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     [persist],
   );
 
+  const routine = getRoutine(data.settings.activeRoutine);
+
+  const progressFor = useCallback(
+    (routineId?: RoutineId) => {
+      const id = routineId ?? data.settings.activeRoutine;
+      // BLS keeps its position in the profile's own columns, as it always has;
+      // every other routine keeps one in settings.
+      if (!id || id === 'bls') return data.progress;
+      return data.settings.routineProgress[id] ?? { ...DEFAULT_PROGRESS };
+    },
+    [data],
+  );
+
   const setProgress = useCallback(
-    (patch: Partial<Progress>) => {
+    (patch: Partial<Progress>, routineId?: RoutineId) => {
       dirtyProfile.current = true;
+      const current = dataRef.current;
+      const id = routineId ?? current.settings.activeRoutine ?? 'bls';
+      const now = new Date().toISOString();
+
+      if (id === 'bls') {
+        persist({ ...current, progress: { ...current.progress, ...patch, updatedAt: now } });
+        return;
+      }
+      const before = current.settings.routineProgress[id] ?? { ...DEFAULT_PROGRESS };
       persist({
-        ...dataRef.current,
-        progress: {
-          ...dataRef.current.progress,
-          ...patch,
-          updatedAt: new Date().toISOString(),
+        ...current,
+        // The profile row is last-write-wins on this timestamp, so it has to
+        // move with any routine's position, not only BLS's.
+        progress: { ...current.progress, updatedAt: now },
+        settings: {
+          ...current.settings,
+          routineProgress: {
+            ...current.settings.routineProgress,
+            [id]: { ...before, ...patch, updatedAt: now },
+          },
         },
       });
     },
     [persist],
+  );
+
+  const setActiveRoutine = useCallback(
+    (routineId: RoutineId) => setSettings({ activeRoutine: routineId }),
+    [setSettings],
   );
 
   const upsertSession = useCallback(
@@ -409,8 +456,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       syncStatus,
       syncError,
       activeSessionId,
+      routine,
+      progressFor,
       setSettings,
       setProgress,
+      setActiveRoutine,
       upsertSession,
       removeSession,
       setExerciseStates,
@@ -430,8 +480,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       syncStatus,
       syncError,
       activeSessionId,
+      routine,
+      progressFor,
       setSettings,
       setProgress,
+      setActiveRoutine,
       upsertSession,
       removeSession,
       setExerciseStates,
