@@ -42,10 +42,17 @@ export interface ProgramSlot {
   sets: number;
   /** Whether this slot starts with the warm-up ramp. */
   warmup?: boolean;
+  /**
+   * Rep range for this slot when the program sets one that differs from the
+   * exercise's own (PPL varies it by week). Falls back to `Exercise.repRange`.
+   */
+  repRange?: [number, number];
+  /** Prescribed rest after a hard set, seconds. Falls back to the setting. */
+  rest?: number;
 }
 
 export interface Workout {
-  /** Stable id, e.g. `p3-w2` or `deload-w1`. */
+  /** Stable id, e.g. `p3-w2`, `deload-w1` or `ppl-a-d4`. */
   id: string;
   /** 1-based index within its week. */
   index: number;
@@ -108,6 +115,9 @@ export interface ExerciseState {
   updatedAt: string;
 }
 
+/** The routines the app can run. Sessions belong to one by their workout id. */
+export type RoutineId = 'bls' | 'ppl';
+
 export interface Progress {
   block: number;
   phase: number;
@@ -136,6 +146,14 @@ export interface Settings {
    * than the exercise, so a swap sticks to that position in that workout only.
    */
   substitutions: Record<string, string>;
+  /** The routine the Today screen plans from. */
+  activeRoutine: RoutineId;
+  /**
+   * Where you are in every routine other than BLS, whose position lives in
+   * `AppData.progress` (and the profile's own columns). Kept per routine so
+   * switching away and back resumes exactly where you left off.
+   */
+  routineProgress: Partial<Record<RoutineId, Progress>>;
 }
 
 export interface AppData {

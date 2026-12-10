@@ -1,7 +1,9 @@
 import type { Exercise } from './types';
 
 /**
- * Every exercise used across the six phases of the BLS 5-day routine.
+ * Every exercise used across the six phases of the BLS 5-day routine, plus the
+ * additions the Push/Pull/Legs routine needs. Lifts the two share (squat,
+ * pull-up, dip, RDL…) are one entry, so their history is shared too.
  *
  * Rep ranges follow the program: hard sets are 4–6 reps, except the exercises
  * marked with an asterisk in the PDF, which are 6–8. Core work is tracked in
@@ -53,7 +55,7 @@ const list: Exercise[] = [
     load: 'bodyweight_plus',
     repRange: [6, 8],
     muscle: 'triceps',
-    cue: 'Lean forward slightly. Add weight once 8 reps is easy.',
+    cue: 'Lean forward slightly. Add weight once the top of the range is easy.',
   },
 
   // ---- Triceps ------------------------------------------------------------
@@ -136,7 +138,7 @@ const list: Exercise[] = [
     load: 'bodyweight_plus',
     repRange: [4, 6],
     muscle: 'back',
-    cue: 'Underhand grip. Add weight once 6 reps is easy.',
+    cue: 'Underhand grip. Add weight once the top of the range is easy.',
   },
   {
     slug: 'pull-up',
@@ -144,7 +146,7 @@ const list: Exercise[] = [
     load: 'bodyweight_plus',
     repRange: [4, 6],
     muscle: 'back',
-    cue: 'Overhand grip. Add weight once 6 reps is easy.',
+    cue: 'Overhand grip. Add weight once the top of the range is easy.',
   },
 
   // ---- Shoulders ----------------------------------------------------------
@@ -365,6 +367,257 @@ const list: Exercise[] = [
     repRange: [45, 60],
     muscle: 'core',
     cue: 'Tracked in seconds. Squeeze glutes, ribs down.',
+  },
+
+  // ---- Push / Pull / Legs additions --------------------------------------
+  // The hybrid PPL routine leans on rings, bands and bodyweight work. Ranges
+  // here are the ones it uses most; weeks that differ set their own per slot.
+  {
+    slug: 'overhead-press',
+    name: 'Overhead Press',
+    load: 'barbell',
+    repRange: [6, 8],
+    muscle: 'shoulders',
+    cue: 'Standing, glutes tight, bar finishes over mid-foot.',
+  },
+  {
+    slug: 'larsen-bench-press',
+    name: 'Larsen Bench Press',
+    load: 'barbell',
+    repRange: [8, 12],
+    muscle: 'chest',
+    cue: 'Legs straight and off the floor — no leg drive.',
+  },
+  {
+    slug: 'dumbbell-chest-fly',
+    name: 'Dumbbell Chest Fly',
+    load: 'dumbbell',
+    repRange: [12, 15],
+    muscle: 'chest',
+  },
+  {
+    slug: 'ring-chest-fly',
+    name: 'Ring Chest Fly',
+    load: 'bodyweight',
+    repRange: [12, 15],
+    muscle: 'chest',
+    cue: 'Steeper body angle makes it harder.',
+  },
+  {
+    slug: 'push-up',
+    name: 'Push-Up',
+    load: 'bodyweight_plus',
+    repRange: [8, 12],
+    muscle: 'chest',
+  },
+  {
+    slug: 'vertical-push-up',
+    name: 'Vertical Push-Up',
+    load: 'bodyweight',
+    repRange: [6, 8],
+    muscle: 'shoulders',
+    cue: 'Pike or feet-elevated, head travels in front of the hands.',
+  },
+  {
+    slug: 'bodyweight-triceps-extension',
+    name: 'Bodyweight Triceps Extension',
+    load: 'bodyweight',
+    repRange: [10, 15],
+    muscle: 'triceps',
+  },
+  {
+    slug: 'dumbbell-triceps-kickback',
+    name: 'Dumbbell Triceps Kickback',
+    load: 'dumbbell',
+    repRange: [10, 12],
+    muscle: 'triceps',
+  },
+  {
+    slug: 'dumbbell-skull-crusher',
+    name: 'Dumbbell Skull Crusher',
+    load: 'dumbbell',
+    repRange: [12, 15],
+    muscle: 'triceps',
+  },
+  {
+    slug: 'band-lateral-raise',
+    name: 'Band Lateral Raise',
+    load: 'bodyweight',
+    repRange: [12, 15],
+    muscle: 'shoulders',
+  },
+  {
+    slug: 'lu-lateral-raise',
+    name: 'Lu Lateral Raise',
+    load: 'dumbbell',
+    repRange: [12, 15],
+    muscle: 'shoulders',
+    cue: 'Thumbs up, raise all the way overhead.',
+  },
+  {
+    slug: 'pendlay-row',
+    name: 'Pendlay Row',
+    load: 'barbell',
+    repRange: [8, 10],
+    muscle: 'back',
+    cue: 'Torso flat, bar back to the floor every rep.',
+  },
+  {
+    slug: 'bodyweight-row',
+    name: 'Bodyweight Row',
+    load: 'bodyweight',
+    repRange: [8, 15],
+    muscle: 'back',
+  },
+  {
+    slug: 'dumbbell-pullover',
+    name: 'Dumbbell Pullover',
+    load: 'dumbbell',
+    repRange: [8, 12],
+    muscle: 'back',
+  },
+  {
+    slug: 'band-pullover',
+    name: 'Band Pullover',
+    load: 'bodyweight',
+    repRange: [12, 15],
+    muscle: 'back',
+  },
+  {
+    slug: 'bodyweight-pullover',
+    name: 'Bodyweight Pullover',
+    load: 'bodyweight',
+    repRange: [5, 8],
+    muscle: 'back',
+    cue: 'On a bar or rings, hips travel up to the hands.',
+  },
+  {
+    slug: 'ring-rear-delt-fly',
+    name: 'Ring Rear Delt Fly',
+    load: 'bodyweight',
+    repRange: [12, 15],
+    muscle: 'shoulders',
+  },
+  {
+    slug: 'band-rear-delt-fly',
+    name: 'Band Rear Delt Fly',
+    load: 'bodyweight',
+    repRange: [15, 20],
+    muscle: 'shoulders',
+  },
+  {
+    slug: 'ring-pelican-curl',
+    name: 'Ring Pelican Curl',
+    load: 'bodyweight',
+    repRange: [8, 10],
+    muscle: 'biceps',
+  },
+  {
+    slug: 'ring-biceps-curl',
+    name: 'Ring Biceps Curl',
+    load: 'bodyweight',
+    repRange: [10, 15],
+    muscle: 'biceps',
+  },
+  {
+    slug: 'dumbbell-spider-curl',
+    name: 'Dumbbell Spider Curl',
+    load: 'dumbbell',
+    repRange: [10, 15],
+    muscle: 'biceps',
+  },
+  {
+    slug: 'incline-dumbbell-curl',
+    name: 'Incline Dumbbell Curl',
+    load: 'dumbbell',
+    repRange: [8, 12],
+    muscle: 'biceps',
+  },
+  {
+    slug: 'barbell-braced-curl',
+    name: 'Barbell Braced Curl',
+    load: 'barbell',
+    repRange: [8, 12],
+    muscle: 'biceps',
+    cue: 'Back against a wall or post — no swing.',
+  },
+  {
+    slug: 'hip-thrust',
+    name: 'Hip Thrust',
+    load: 'barbell',
+    repRange: [10, 15],
+    muscle: 'hamstrings',
+  },
+  {
+    slug: 'good-morning',
+    name: 'Good Morning',
+    load: 'barbell',
+    repRange: [8, 10],
+    muscle: 'hamstrings',
+  },
+  {
+    slug: 'nordic-curl',
+    name: 'Nordic Curl',
+    load: 'bodyweight',
+    repRange: [8, 12],
+    muscle: 'hamstrings',
+  },
+  {
+    slug: 'reverse-nordic',
+    name: 'Reverse Nordic',
+    load: 'bodyweight',
+    repRange: [8, 12],
+    muscle: 'quads',
+  },
+  {
+    slug: 'band-hamstring-curl',
+    name: 'Band Hamstring Curl',
+    load: 'bodyweight',
+    repRange: [12, 15],
+    muscle: 'hamstrings',
+  },
+  {
+    slug: 'bodyweight-hamstring-curl',
+    name: 'Bodyweight Hamstring Curl',
+    load: 'bodyweight',
+    repRange: [8, 12],
+    muscle: 'hamstrings',
+  },
+  {
+    slug: 'back-extension',
+    name: 'Back Extension',
+    load: 'bodyweight_plus',
+    repRange: [10, 20],
+    muscle: 'hamstrings',
+  },
+  {
+    slug: 'reverse-hyper',
+    name: 'Reverse Hyper',
+    load: 'bodyweight_plus',
+    repRange: [12, 15],
+    muscle: 'hamstrings',
+  },
+  {
+    slug: 'band-leg-extension',
+    name: 'Band Leg Extension',
+    load: 'bodyweight',
+    repRange: [12, 15],
+    muscle: 'quads',
+  },
+  {
+    slug: 'sissy-squat',
+    name: 'Sissy Squat',
+    load: 'bodyweight_plus',
+    repRange: [8, 12],
+    muscle: 'quads',
+  },
+  {
+    slug: 'single-leg-squat',
+    name: 'Single-Leg Squat',
+    load: 'bodyweight_plus',
+    repRange: [6, 8],
+    muscle: 'quads',
+    cue: 'Reps are per leg.',
   },
 ];
 

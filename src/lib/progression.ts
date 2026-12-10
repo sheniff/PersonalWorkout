@@ -1,13 +1,5 @@
 import { EXERCISES, getExercise } from '../data/exercises';
-import {
-  DELOAD_REPS,
-  DELOAD_WEEK,
-  TOTAL_PHASES,
-  TRAINING_WEEKS,
-  getWorkout,
-  getWorkoutsFor,
-  isDeloadWeek,
-} from '../data/program';
+import { type Routine, routineIdOf, routineOf, sessionWorkout } from '../data/routines';
 import type {
   Exercise,
   ExerciseState,
@@ -28,6 +20,43 @@ import {
   roundToIncrement,
   usesWeight,
 } from './units';
+
+export type RepRange = [number, number];
+
+/**
+ * The key an exercise's rolling memory is stored under. A lift done in its
+ * usual range keeps its plain slug — so everything logged before routines
+ * existed still lines up — while the same lift in another range gets its own
+ * entry: squats for 12–15 must not seed the weight for squats at 4–6.
+ */
+export function stateKey(slug: string, range: RepRange): string {
+  const own = EXERCISES[slug]?.repRange;
+  if (own && own[0] === range[0] && own[1] === range[1]) return slug;
+  return `${slug}@${range[0]}-${range[1]}`;
+}
+
+export function stateFor(
+  states: Record<string, ExerciseState>,
+  slug: string,
+  range: RepRange,
+): ExerciseState | undefined {
+  return states[stateKey(slug, range)];
+}
+
+/** The rep range a workout asks for on an exercise. */
+export function slotRange(workout: Workout | undefined, slug: string): RepRange {
+  const slot = workout?.slots.find((s) => s.slug === slug && s.repRange);
+  return slot?.repRange ?? getExercise(slug).repRange;
+}
+
+export function sessionRange(session: Session, slug: string): RepRange {
+  return slotRange(sessionWorkout(session), slug);
+}
+
+/** Prescribed rest after a hard set of this exercise, if the program sets one. */
+export function sessionRest(session: Session, slug: string): number | undefined {
+  return sessionWorkout(session)?.slots.find((s) => s.slug === slug)?.rest;
+}
 
 export interface PlannedSet {
   kind: SetKind;
@@ -106,8 +135,9 @@ export function suggestHardSet(
   exercise: Exercise,
   state: ExerciseState | undefined,
   unit: Unit,
+  range: RepRange = exercise.repRange,
 ): { reps: number; weight: number | null } {
-  const [min, max] = exercise.repRange;
+  const [min, max] = range;
   const lastWeight = carriedWeight(exercise, state, unit);
 
   if (!state || state.lastReps == null) {
@@ -129,14 +159,19 @@ export function suggestHardSet(
   return { reps: Math.min(Math.max(state.lastReps, min), max), weight: lastWeight };
 }
 
-/** Deload sets: fixed low reps at the last hard-set weight, no progression. */
+/**
+ * Deload sets: the routine's deload reps (or the bottom of the range, when it
+ * keeps its ranges) at the last hard-set weight, with no progression.
+ */
 function suggestDeloadSet(
   exercise: Exercise,
   state: ExerciseState | undefined,
   unit: Unit,
+  deloadReps: number | null,
+  range: RepRange,
 ): { reps: number; weight: number | null } {
   return {
-    reps: isTimed(exercise.load) ? exercise.repRange[0] : DELOAD_REPS,
+    reps: isTimed(exercise.load) || deloadReps == null ? range[0] : deloadReps,
     weight: carriedWeight(exercise, state, unit),
   };
 }
@@ -164,6 +199,7 @@ export function planWorkout(
   unit: Unit,
   includeWarmups: boolean,
   substitutions: Record<string, string> = {},
+  deloadReps: number | null = null,
 ): SetLog[] {
   const sets: SetLog[] = [];
   // Session-global, not per-exercise: `order` is what the sets come back sorted
@@ -173,10 +209,12 @@ export function planWorkout(
   for (const [slotIndex, slot] of workout.slots.entries()) {
     const slug = resolveSlot(workout.id, slotIndex, slot.slug, substitutions);
     const exercise = getExercise(slug);
-    const state = states[slug];
+    // A swapped-in exercise brings its own range; the slot's is for its lift.
+    const range: RepRange = slug === slot.slug ? (slot.repRange ?? exercise.repRange) : exercise.repRange;
+    const state = stateFor(states, slug, range);
     const suggestion = isDeload
-      ? suggestDeloadSet(exercise, state, unit)
-      : suggestHardSet(exercise, state, unit);
+      ? suggestDeloadSet(exercise, state, unit, deloadReps, range)
+      : suggestHardSet(exercise, state, unit, range);
 
     const push = (planned: PlannedSet) => {
       sets.push({
@@ -246,7 +284,7 @@ export function groupSets(session: Session): SetGroup[] {
     else buckets.set(set.exerciseSlug, [{ set, index }]);
   });
 
-  const planned = getWorkout(session.phase, session.week, session.workoutIndex);
+  const planned = sessionWorkout(session);
   const slotRank = new Map<string, number>();
   (planned?.slots ?? []).forEach((slot, i) => {
     if (!slotRank.has(slot.slug)) slotRank.set(slot.slug, i);
@@ -271,12 +309,13 @@ export function groupSets(session: Session): SetGroup[] {
 }
 
 export function createSession(
+  routine: Routine,
   progress: Progress,
   workout: Workout,
   states: Record<string, ExerciseState>,
   settings: Settings,
 ): Session {
-  const deload = isDeloadWeek(progress.week);
+  const deload = progress.week === routine.deloadWeek;
   const now = new Date().toISOString();
   return {
     id: uid(),
@@ -297,26 +336,31 @@ export function createSession(
       settings.unit,
       settings.showWarmups,
       settings.substitutions,
+      routine.deloadReps,
     ),
     updatedAt: now,
   };
 }
 
 /**
- * The hard sets from the last time this exercise was trained, so today's
- * targets can be read against what actually happened.
+ * The hard sets from the last time this exercise was trained in the same rep
+ * range, so today's targets can be read against comparable work — whichever
+ * routine it was logged under.
  */
 export function previousHardSets(
   sessions: Session[],
   slug: string,
   excludeSessionId: string,
+  range: RepRange,
 ): SetLog[] {
+  const key = stateKey(slug, range);
   const prior = sessions
     .filter(
       (s) =>
         s.completedAt &&
         s.id !== excludeSessionId &&
-        s.sets.some((x) => x.exerciseSlug === slug && x.kind === 'hard' && x.completed),
+        s.sets.some((x) => x.exerciseSlug === slug && x.kind === 'hard' && x.completed) &&
+        stateKey(slug, sessionRange(s, slug)) === key,
     )
     .sort(
       (a, b) =>
@@ -347,10 +391,11 @@ export function replaceExercise(
   if (!group || group.entries.length === 0) return session.sets;
 
   const exercise = getExercise(toSlug);
-  const state = states[toSlug];
+  const range = sessionRange(session, toSlug);
+  const state = stateFor(states, toSlug, range);
   const suggestion = session.isDeload
-    ? suggestDeloadSet(exercise, state, settings.unit)
-    : suggestHardSet(exercise, state, settings.unit);
+    ? suggestDeloadSet(exercise, state, settings.unit, routineOf(session).deloadReps, range)
+    : suggestHardSet(exercise, state, settings.unit, range);
 
   const hardCount = group.entries.filter((e) => e.set.kind === 'hard').length;
   const hadWarmup = group.entries.some((e) => e.set.kind === 'warmup');
@@ -441,12 +486,13 @@ export function applyProgressionWithinSession(
   sets: SetLog[],
   completedIndex: number,
   unit: Unit,
+  range?: RepRange,
 ): SetLog[] {
   const done = sets[completedIndex];
   if (!done || done.kind !== 'hard' || done.reps == null) return sets;
 
   const exercise = getExercise(done.exerciseSlug);
-  const [min, max] = exercise.repRange;
+  const [min, max] = range ?? exercise.repRange;
   const hitTop = done.reps >= max;
 
   let nextWeight = done.weight;
@@ -482,7 +528,8 @@ export function updateExerciseStates(
   for (const set of session.sets) {
     if (!set.completed || set.kind !== 'hard' || set.reps == null) continue;
 
-    const previous = next[set.exerciseSlug];
+    const key = stateKey(set.exerciseSlug, sessionRange(session, set.exerciseSlug));
+    const previous = next[key];
     const e1rm =
       set.weight != null && set.weight > 0 ? set.weight * (1 + set.reps / 30) : null;
     const previousBest =
@@ -490,8 +537,8 @@ export function updateExerciseStates(
         ? convertWeight(previous.bestE1rm, previous.unit, set.unit)
         : null;
 
-    next[set.exerciseSlug] = {
-      slug: set.exerciseSlug,
+    next[key] = {
+      slug: key,
       // Later sets overwrite earlier ones, so the last thing the user selected
       // is what seeds the next workout.
       lastWeight: set.weight,
@@ -514,38 +561,45 @@ export function updateExerciseStates(
 // Program position
 // ---------------------------------------------------------------------------
 
-export function advanceProgress(progress: Progress): Progress {
+export function advanceProgress(progress: Progress, routine: Routine): Progress {
   const now = new Date().toISOString();
-  if (progress.week < DELOAD_WEEK) {
+  if (progress.week < routine.deloadWeek) {
     return { ...progress, week: progress.week + 1, updatedAt: now };
   }
   // Deload finished: on to the next phase, or a fresh pass through the program.
-  if (progress.phase < TOTAL_PHASES) {
+  if (progress.phase < routine.phases) {
     return { ...progress, phase: progress.phase + 1, week: 1, updatedAt: now };
   }
   return { block: progress.block + 1, phase: 1, week: 1, updatedAt: now };
 }
 
-export function rewindProgress(progress: Progress): Progress {
+export function rewindProgress(progress: Progress, routine: Routine): Progress {
   const now = new Date().toISOString();
   if (progress.week > 1) return { ...progress, week: progress.week - 1, updatedAt: now };
   if (progress.phase > 1) {
-    return { ...progress, phase: progress.phase - 1, week: DELOAD_WEEK, updatedAt: now };
+    return { ...progress, phase: progress.phase - 1, week: routine.deloadWeek, updatedAt: now };
   }
   if (progress.block > 1) {
-    return { block: progress.block - 1, phase: TOTAL_PHASES, week: DELOAD_WEEK, updatedAt: now };
+    return {
+      block: progress.block - 1,
+      phase: routine.phases,
+      week: routine.deloadWeek,
+      updatedAt: now,
+    };
   }
   return progress;
 }
 
-/** Workout indexes already completed in the current phase + week. */
+/** Workout indexes already completed in the routine's current phase + week. */
 export function completedWorkoutIndexes(
   sessions: Session[],
   progress: Progress,
+  routine: Routine,
 ): Set<number> {
   const done = new Set<number>();
   for (const session of sessions) {
     if (!session.completedAt) continue;
+    if (routineIdOf(session) !== routine.id) continue;
     if (
       session.block === progress.block &&
       session.phase === progress.phase &&
@@ -558,23 +612,26 @@ export function completedWorkoutIndexes(
 }
 
 /** The next workout to do: the first one this week that has not been logged. */
-export function nextWorkout(sessions: Session[], progress: Progress): Workout | undefined {
-  const workouts = getWorkoutsFor(progress.phase, progress.week);
-  const done = completedWorkoutIndexes(sessions, progress);
+export function nextWorkout(
+  sessions: Session[],
+  progress: Progress,
+  routine: Routine,
+): Workout | undefined {
+  const workouts = routine.workoutsFor(progress.phase, progress.week);
+  const done = completedWorkoutIndexes(sessions, progress, routine);
   return workouts.find((w) => !done.has(w.index)) ?? workouts[0];
 }
 
-export function isWeekComplete(sessions: Session[], progress: Progress): boolean {
-  const workouts = getWorkoutsFor(progress.phase, progress.week);
-  const done = completedWorkoutIndexes(sessions, progress);
+export function isWeekComplete(sessions: Session[], progress: Progress, routine: Routine): boolean {
+  const workouts = routine.workoutsFor(progress.phase, progress.week);
+  const done = completedWorkoutIndexes(sessions, progress, routine);
   return workouts.every((w) => done.has(w.index));
 }
 
-/** 0–1 progress through the whole six-phase block. */
-export function blockProgress(progress: Progress): number {
-  const weeksPerPhase = TRAINING_WEEKS + 1;
-  const completed = (progress.phase - 1) * weeksPerPhase + (progress.week - 1);
-  return completed / (TOTAL_PHASES * weeksPerPhase);
+/** 0–1 progress through one full pass of the routine. */
+export function blockProgress(progress: Progress, routine: Routine): number {
+  const completed = (progress.phase - 1) * routine.deloadWeek + (progress.week - 1);
+  return completed / (routine.phases * routine.deloadWeek);
 }
 
 /**

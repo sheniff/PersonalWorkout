@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
+import { RoutineTag } from '../components/RoutineTag';
 import { Sheet } from '../components/Sheet';
 import { Stepper } from '../components/Stepper';
-import { DELOAD_WEEK, TOTAL_PHASES, periodLabel } from '../data/program';
+import { ROUTINE_LIST } from '../data/routines';
 import type { Unit } from '../data/types';
 import { isAbandoned } from '../lib/progression';
 import { convertWeight, roundToIncrement } from '../lib/units';
@@ -30,7 +31,8 @@ function Toggle({
 
 export function Settings() {
   const {
-    data: { settings, progress, sessions },
+    data: { settings, sessions },
+    progressFor,
     activeSessionId,
     purgeAbandoned,
     setSettings,
@@ -294,46 +296,57 @@ export function Settings() {
         ) : null}
       </div>
 
-      <h3 className="section-title">Where you are in the program</h3>
-      <div className="card">
-        <div className="setting">
-          <div>
-            <div className="setting-label">{periodLabel(progress.phase, progress.week)}</div>
-            <div className="setting-help">
-              Round {progress.block} of the six-phase program. Change this only if the app has
-              drifted from real life.
+      <h3 className="section-title">Where you are in each routine</h3>
+      <div className="stack" style={{ gap: 12 }}>
+        {ROUTINE_LIST.map((r) => {
+          const p = progressFor(r.id);
+          return (
+            <div key={r.id} className={`card routine-card routine-card--${r.id}`}>
+              <div className="setting">
+                <div>
+                  <div className="setting-label">
+                    <RoutineTag id={r.id} /> {r.periodLabel(p.phase, p.week)}
+                  </div>
+                  <div className="setting-help">
+                    {r.passLabel} {p.block} of {r.name}. Change this only if the app has drifted
+                    from real life.
+                  </div>
+                </div>
+              </div>
+              {r.phases > 1 ? (
+                <div className="setting">
+                  <div className="setting-label">Phase</div>
+                  <div style={{ width: 130 }}>
+                    <Stepper
+                      value={p.phase}
+                      onChange={(phase) => setProgress({ phase }, r.id)}
+                      step={1}
+                      min={1}
+                      max={r.phases}
+                      ariaLabel={`${r.tag} phase`}
+                    />
+                  </div>
+                </div>
+              ) : null}
+              <div className="setting">
+                <div>
+                  <div className="setting-label">Week</div>
+                  <div className="setting-help">Week {r.deloadWeek} is the deload week.</div>
+                </div>
+                <div style={{ width: 130 }}>
+                  <Stepper
+                    value={p.week}
+                    onChange={(week) => setProgress({ week }, r.id)}
+                    step={1}
+                    min={1}
+                    max={r.deloadWeek}
+                    ariaLabel={`${r.tag} week`}
+                  />
+                </div>
+              </div>
             </div>
-          </div>
-        </div>
-        <div className="setting">
-          <div className="setting-label">Phase</div>
-          <div style={{ width: 130 }}>
-            <Stepper
-              value={progress.phase}
-              onChange={(phase) => setProgress({ phase })}
-              step={1}
-              min={1}
-              max={TOTAL_PHASES}
-              ariaLabel="Phase"
-            />
-          </div>
-        </div>
-        <div className="setting">
-          <div>
-            <div className="setting-label">Week</div>
-            <div className="setting-help">Week {DELOAD_WEEK} is the deload week.</div>
-          </div>
-          <div style={{ width: 130 }}>
-            <Stepper
-              value={progress.week}
-              onChange={(week) => setProgress({ week })}
-              step={1}
-              min={1}
-              max={DELOAD_WEEK}
-              ariaLabel="Week"
-            />
-          </div>
-        </div>
+          );
+        })}
       </div>
 
       <h3 className="section-title">Sync</h3>

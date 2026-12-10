@@ -21,6 +21,8 @@ export const DEFAULT_SETTINGS: Settings = {
   platesKg: [25, 20, 15, 10, 5, 2.5, 1.25],
   platesLb: [45, 35, 25, 10, 5, 2.5],
   substitutions: {},
+  activeRoutine: 'bls',
+  routineProgress: {},
 };
 
 export function emptyData(): AppData {

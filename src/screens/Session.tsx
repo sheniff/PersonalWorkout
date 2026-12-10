@@ -5,7 +5,7 @@ import { RestBar } from '../components/RestBar';
 import { SetRow } from '../components/SetRow';
 import { Sheet } from '../components/Sheet';
 import { ALL_EXERCISES, MUSCLE_LABELS, getExercise } from '../data/exercises';
-import { getWorkout } from '../data/program';
+import { routineOf, sessionWorkout } from '../data/routines';
 import type { Exercise, Settings, SetLog, Unit } from '../data/types';
 import { formatDuration, uid } from '../lib/format';
 import { calculatePlates, formatPlates, hasPlateLoad, platesFor } from '../lib/plates';
@@ -16,7 +16,10 @@ import {
   propagateEdit,
   recomputeWarmups,
   replaceExercise,
+  sessionRange,
+  sessionRest,
   slotKey,
+  stateFor,
   updateExerciseStates,
   type SetEntry,
 } from '../lib/progression';
@@ -75,7 +78,12 @@ export function Session() {
     const map: Record<string, SetLog[]> = {};
     if (!session) return map;
     for (const group of groups) {
-      map[group.slug] = previousHardSets(sessions, group.slug, session.id);
+      map[group.slug] = previousHardSets(
+        sessions,
+        group.slug,
+        session.id,
+        sessionRange(session, group.slug),
+      );
     }
     return map;
   }, [groups, sessions, session?.id]);
@@ -169,9 +177,20 @@ export function Session() {
 
     if (nowDone) {
       scrollPending.current = true;
-      sets = applyProgressionWithinSession(sets, index, settings.unit);
+      sets = applyProgressionWithinSession(
+        sets,
+        index,
+        settings.unit,
+        sessionRange(session, target.exerciseSlug),
+      );
       if (settings.autoStartRest) {
-        rest.start(target.kind === 'hard' ? settings.restHard : settings.restWarmup);
+        // A program that prescribes rest per exercise (PPL) gets it; otherwise
+        // the rest setting applies.
+        rest.start(
+          target.kind === 'hard'
+            ? (sessionRest(session, target.exerciseSlug) ?? settings.restHard)
+            : settings.restWarmup,
+        );
       }
       if (navigator.vibrate) navigator.vibrate(14);
     }
@@ -212,7 +231,7 @@ export function Session() {
   const applySwap = (toSlug: string) => {
     if (!swapSlug) return;
     const groupIndex = groups.findIndex((g) => g.slug === swapSlug);
-    const workout = getWorkout(session.phase, session.week, session.workoutIndex);
+    const workout = sessionWorkout(session);
     const slot = workout?.slots[groupIndex];
 
     if (toSlug !== swapSlug) {
@@ -311,8 +330,7 @@ export function Session() {
       >
         {session.isDeload ? (
           <div className="banner banner--deload" style={{ marginBottom: 12 }}>
-            Deload week — light and easy. Two sets of three reps at your last hard-set weight. Do
-            not push these.
+            Deload week — light and easy: {routineOf(session).deloadNote}. Do not push these.
           </div>
         ) : null}
 
@@ -325,7 +343,9 @@ export function Session() {
             const groupDone = group.entries.every((e) => e.set.completed);
             const doneCount = hardEntries.filter((e) => e.set.completed).length;
             const warmVisible = showWarmups[group.slug] ?? true;
-            const state = exerciseStates[group.slug];
+            const range = sessionRange(session, group.slug);
+            const state = stateFor(exerciseStates, group.slug, range);
+            const restSecs = sessionRest(session, group.slug);
 
             return (
               <section
@@ -349,9 +369,10 @@ export function Session() {
                       {doneCount}/{hardEntries.length} sets
                       {session.isDeload
                         ? ' · deload'
-                        : ` · target ${exercise.repRange[0]}–${exercise.repRange[1]}${
+                        : ` · target ${range[0]}–${range[1]}${
                             isTimed(exercise.load) ? 's' : ' reps'
                           }`}
+                      {restSecs ? ` · rest ${formatRest(restSecs)}` : ''}
                       {state?.lastWeight != null && usesWeight(exercise.load)
                         ? ` · last ${formatWeight(state.lastWeight, state.unit)}`
                         : ''}
@@ -544,7 +565,7 @@ export function Session() {
             const state = exerciseStates[candidate.slug];
             const isCurrent = candidate.slug === swapSlug;
             const slotOriginal =
-              getWorkout(session.phase, session.week, session.workoutIndex)?.slots[
+              sessionWorkout(session)?.slots[
                 groups.findIndex((g) => g.slug === swapSlug)
               ]?.slug;
             return (
@@ -598,6 +619,13 @@ export function Session() {
       </Sheet>
     </>
   );
+}
+
+/** "3½ min", "2 min", "2½ min" — how the PDF says it. */
+function formatRest(seconds: number): string {
+  const minutes = seconds / 60;
+  const whole = Math.floor(minutes);
+  return `${whole}${minutes - whole >= 0.5 ? '½' : ''} min`;
 }
 
 /** Last time's numbers for one set, compact enough for the set-number cell. */
