@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { IconChevronRight } from '../components/Icons';
 import { RoutineTag } from '../components/RoutineTag';
+import { TrainingCalendar } from '../components/TrainingCalendar';
 import { routineOf } from '../data/routines';
 import type { Session } from '../data/types';
 import { formatMonth, formatShortDuration } from '../lib/format';
@@ -94,6 +95,11 @@ export function History() {
           <div className="stat-label">{settings.unit} this month</div>
         </div>
       </div>
+
+      <TrainingCalendar
+        sessions={completed}
+        onOpen={(session) => navigate(`/history/${session.id}`)}
+      />
 
       {months.map(([month, list]) => (
         <div key={month}>

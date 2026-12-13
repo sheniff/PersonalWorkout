@@ -1197,6 +1197,194 @@ a {
   margin-top: 3px;
 }
 
+/* Training calendar: a month of day squares above the history list. Trained
+   days take their routine's colour; a deload is the same colour, outlined. */
+
+:root {
+  --cal-ink: #0b0d12;
+}
+
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme='dark']) {
+    --cal-ink: #ffffff;
+  }
+}
+
+.cal {
+  margin-top: 14px;
+  padding: 12px 12px 14px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.cal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.cal-nav {
+  width: 44px;
+  height: 38px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+.cal-nav:disabled {
+  color: var(--text-faint);
+  opacity: 0.45;
+}
+
+.cal-nav svg {
+  width: 18px;
+  height: 18px;
+}
+
+.cal-title {
+  text-align: center;
+}
+
+.cal-month {
+  font-size: 16px;
+  font-weight: 720;
+  letter-spacing: -0.01em;
+}
+
+.cal-summary {
+  font-size: 12px;
+  color: var(--text-muted);
+  margin-top: 1px;
+}
+
+.cal-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.cal-weekdays {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-align: center;
+  color: var(--text-faint);
+}
+
+.cal-day {
+  position: relative;
+  aspect-ratio: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-sm);
+  font-size: 14px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  border: 1.5px solid transparent;
+}
+
+.cal-day--rest {
+  background: var(--surface);
+  border-color: var(--border);
+  color: var(--text-muted);
+}
+
+.cal-day--today {
+  border-color: var(--text);
+  color: var(--text);
+  font-weight: 760;
+}
+
+.cal-day--future {
+  color: var(--text-faint);
+  border: 1px dashed var(--border);
+}
+
+.cal-day--trained {
+  font-weight: 760;
+  color: var(--cal-ink);
+  transition: transform 0.1s ease;
+}
+
+.cal-day--trained:active {
+  transform: scale(0.92);
+}
+
+.cal-day--bls {
+  background: var(--routine-bls);
+  border-color: var(--routine-bls);
+}
+
+.cal-day--ppl {
+  background: var(--routine-ppl);
+  border-color: var(--routine-ppl);
+}
+
+.cal-day--deload {
+  border-style: dashed;
+  color: var(--text);
+}
+
+.cal-day--bls.cal-day--deload {
+  background: var(--routine-bls-soft);
+}
+
+.cal-day--ppl.cal-day--deload {
+  background: var(--routine-ppl-soft);
+}
+
+/* Two workouts on one day: a small notch in the corner. */
+.cal-multi {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.cal-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.cal-legend span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.cal-swatch {
+  width: 12px;
+  height: 12px;
+  box-sizing: border-box;
+  border-radius: 4px;
+  border: 1.5px solid transparent;
+}
+
+.cal-swatch--deload {
+  background: var(--routine-bls-soft);
+  border: 1.5px dashed var(--routine-bls);
+}
+
+.cal-swatch--rest {
+  background: var(--surface);
+  border-color: var(--border-strong);
+}
+
 .stat-grid {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
