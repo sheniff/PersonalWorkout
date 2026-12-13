@@ -58,6 +58,14 @@ export function IconCheck({ className }: IconProps) {
   );
 }
 
+export function IconChevronLeft({ className }: IconProps) {
+  return (
+    <svg {...base} className={className} aria-hidden="true">
+      <path d="M15 5l-7 7 7 7" />
+    </svg>
+  );
+}
+
 export function IconChevronRight({ className }: IconProps) {
   return (
     <svg {...base} className={className} aria-hidden="true">
